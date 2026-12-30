@@ -2,7 +2,7 @@
 
 - 文件用途：统一管理历史三模型审计、原始证据复核、升级后整体审计与整改实施之间的边界。
 - 更新日期：2026-12-30
-- 当前总状态：`L3-B01_REVIEW_CLOSED_WITH_RESIDUALS`；`UPGRADED_BASELINE_THREE_MODEL_AUDIT_NOT_STARTED`；`IMPLEMENTATION_DEFERRED_PENDING_AUDIT`
+- 当前总状态：`L3-B01_REVIEW_CLOSED_WITH_RESIDUALS`；`GATE0_BASELINE_IDENTIFIED_VALIDATION_BLOCKED`；`IMPLEMENTATION_DEFERRED_PENDING_AUDIT`
 - 本台账是状态索引与流程治理文件，不替代任何模型原始报告、证据 Manifest、复核报告或工程验收报告。
 
 ## 1. 当前总裁决
@@ -165,7 +165,7 @@
 
 ## 8. 当前下一步
 
-**唯一下一步：执行 Gate 0，只读核对当前 Integration 基线和工作区状态，并据此确定升级后整体审计的准确范围。**
+**唯一下一步：关闭 Gate 0 的验证阻塞。** 确认本地 Integration 工作区状态，判断 E2 Cuttlefish preflight 失败是否属于本轮审计必须通过的环境门槛，并取得与审计范围相匹配的成功构建/CI证据，或书面限定本轮不以该预检作为准入条件。
 
 Gate 0 通过后再制作统一证据包。当前不启动 CODE-COST-03，不做任何代码修改。
 
