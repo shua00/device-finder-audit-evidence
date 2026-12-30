@@ -134,3 +134,16 @@
 矩阵特别保留 Claude 对 B 续写中接触 Gemini 材料的污染披露，并将 A-013、B-004、B-XREF-002 降为非独立交叉印证；Gemini 中间续写与完整续写不重复计数。
 
 本矩阵为报告级整理，不是源码逐行最终裁决，也不授权修改项目代码。下一阶段按矩阵第 4 节顺序复核原始证据，优先处理捕获/提交时序、多候选消歧、Generation 上限和多选择器状态一致性。
+
+
+## 10. 第一项原始证据复核：快照捕获与提交时序
+
+已新增阶段性复核：
+- `FIRST-PRINCIPLES-REVIEW-01-SNAPSHOT-ORDERING.md`
+- https://github.com/shua00/device-finder-audit-evidence/blob/main/FIRST-PRINCIPLES-REVIEW-01-SNAPSHOT-ORDERING.md
+
+阶段性结论：capture 在 `lanPathReconcileLock` 之外；提交阶段有锁和 Path Write Gate；网络回调进入 request coordinator，但服务启动与热点广播在可见摘录中直接 capture→reconcile。当前证据没有给出完整 coordinator 后半段、`executeMaintenance()` 执行器或启动 worker 执行器，因此不能证明这些入口并发，也不能证明它们共用串行执行上下文。旧快照逆序提交是条件性竞态模型，尚非已证实缺陷。
+
+对应测试覆盖单次 capture 和生命周期单线程行为，没有并发乱序提交测试。关闭该问题需补齐执行器/调用点证据，或用可控 A/B 延迟提交测试证明 freshness guard/串行保证。不得仅凭锁外 capture 直接加 captureSequence，也不得因提交有锁就宣称安全。
+
+本复核仅更新独立审计仓库；不修改原项目代码或触发 CI/部署/设备操作。
