@@ -147,3 +147,16 @@
 对应测试覆盖单次 capture 和生命周期单线程行为，没有并发乱序提交测试。关闭该问题需补齐执行器/调用点证据，或用可控 A/B 延迟提交测试证明 freshness guard/串行保证。不得仅凭锁外 capture 直接加 captureSequence，也不得因提交有锁就宣称安全。
 
 本复核仅更新独立审计仓库；不修改原项目代码或触发 CI/部署/设备操作。
+
+
+## 11. 第二项原始证据复核：多接口候选消歧
+
+已新增阶段性复核：
+- `FIRST-PRINCIPLES-REVIEW-02-MULTI-INTERFACE-ADMISSION.md`
+- https://github.com/shua00/device-finder-audit-evidence/blob/main/FIRST-PRINCIPLES-REVIEW-02-MULTI-INTERFACE-ADMISSION.md
+
+阶段性结论：本地候选枚举收集所有 up、非 loopback、site-local IPv4 接口，不区分 AP/Ethernet/USB/P2P 等角色；多候选且无 Android Network Path 时抛 IOException，多候选且已有 Network Path 时清空全部候选。此行为由源码直接证明。其导致有效 AP 被丢弃的具体设备触发条件仍需接口/路由证据。CIDR 重叠算法本身实现了前缀重叠判断，争议主要是 fail-closed 策略是否适用于 STA+AP 重叠网段，不宜直接判算法错误。
+
+Hotspot Registry 在可见 capture/select 链中没有被传递或读取；但 TrackingService 仅为摘录，不能据此断言全应用无消费者。现有候选测试仅覆盖一个同网段 radio0 排除用例，没有多候选/STA+AP+第三接口/Registry 集成测试。
+
+建议下一步验证多候选组合和 Registry 作为弱观察信号的接入边界；不能把 tether active 当作 Socket bind 或对端可达证明。不得增加周期扫描或第二套传输。
