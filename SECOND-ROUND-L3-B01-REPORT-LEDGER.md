@@ -214,3 +214,17 @@ https://github.com/shua00/device-finder-audit-evidence/blob/main/L3-B01-FINAL-CL
 - OEM STA/AP, VPN, roaming, AP-only and physical multi-interface acceptance remains open.
 
 No code/test/workflow/CI/branch/deployment/device operation occurred as part of this closeout. Review-phase closure does not close R1–R4 engineering/acceptance actions.
+
+
+## 16. Code-Cost closeout — 2026-12-30
+
+Bounded Code-Cost review completed; detailed report: `CODE-COST-01-CLOSEOUT-20261230.md`
+https://github.com/shua00/device-finder-audit-evidence/blob/main/CODE-COST-01-CLOSEOUT-20261230.md
+
+**Disposition: REVIEW CLOSED — NO CODE CHANGE.**
+- Keep Snapshot, PathSet, Validator, Identity, Version, Generation Registry, Lifecycle and Resource Owner as distinct authority boundaries.
+- The legacy single-path selector chain and Transfer-specific PathSet wrapper are cleanup candidates, subject to whole-scope caller inventory; migrate wrapper-mediated tests before deleting the wrapper.
+- Consolidate IPv4 containment/overlap/broadcast math only after parity tests preserve Android /31-/32 path validity versus local-candidate broadcast requirements.
+- Retain legacy Discovery/TCP constructor adapters pending caller/API inventory.
+- Active per-Path Discovery/TCP/Pairing resources can multiply threads; Discovery has 1-second receive timeout and 15-second Beacon, and TCP/Pairing core workers can remain until resource close. No energy measurement; no near-zero-energy claim.
+- No runtime/test/workflow/build/schema change, CI, merge, deployment or device operation occurred.
