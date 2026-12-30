@@ -56,7 +56,6 @@ This batch supports review of network snapshot capture, LAN path enumeration/sel
 
 The package is intentionally self-contained at the review boundary. Any conclusion that requires information not present in these files must be labeled as an unverified assumption or an evidence gap, not filled by searching for an external repository.
 
-
 ## Final closeout supplement (2026-12-30)
 
 The bounded review phase has a final report at `L3-B01-FINAL-CLOSEOUT-20261230.md`.
@@ -65,7 +64,12 @@ The final report includes the E1–E5 source-review dispositions, nine-scenario 
 
 This is a **review supplement**, not a claim that the original bounded source package contains a complete application call graph. The final report preserves the distinction between observed source facts, test evidence, plausible race models, and unverified device assumptions. No near-zero-energy or physical-device acceptance claim is made.
 
-
 ## Code-Cost closeout supplement (2026-12-30)
 
 The bounded LAN Path architecture/code-cost review is recorded in `CODE-COST-01-CLOSEOUT-20261230.md`. It distinguishes retained authority boundaries, deletion candidates, IPv4 semantic consolidation, compatibility adapters, per-Path resource multiplicity, and the absence of energy measurements. It records no code or CI change.
+
+## Code-Cost-02 caller inventory supplement (2026-12-30)
+
+The bounded caller inventory and test-migration design is recorded in `CODE-COST-02-CALLER-INVENTORY-20261230.md`. It records the reflection-test dependency on the legacy selector helper, the wrapper's test-only usage in the reviewed scope, constructor compatibility distinctions, and the IPv4 contract-test matrix required before consolidation.
+
+This is a read-only inventory and proposal. It does not authorize deletion, refactoring, test migration, or production runtime changes. No CI, device, deployment, or installation action was performed.
