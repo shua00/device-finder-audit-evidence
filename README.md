@@ -21,3 +21,6 @@ The review-phase closeout and residual acceptance items are documented in [L3-B0
 
 - [CODE-COST-01-CLOSEOUT-20261230.md](CODE-COST-01-CLOSEOUT-20261230.md): bounded architecture/code-cost review; no code removed or refactored.
 - [CODE-COST-02-CALLER-INVENTORY-20261230.md](CODE-COST-02-CALLER-INVENTORY-20261230.md): caller inventory, test-migration order, compatibility-constructor disposition and IPv4 contract-test design. Read-only; deletion candidates remain proposals.
+
+
+The Code-Cost audit sequence and report statuses are indexed in [CODE-COST-REPORT-LEDGER.md](CODE-COST-REPORT-LEDGER.md).
