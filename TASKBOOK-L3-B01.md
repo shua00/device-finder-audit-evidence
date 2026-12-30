@@ -1,104 +1,119 @@
-# L3-B01 Independent Audit Taskbook
-## Android LAN Network-Path Foundation
+# L3-B01 独立审计任务书
+## Android 局域网 Network / Path 基础
 
-### 1. Objective
+### 1. 审计目标
 
-Independently assess the implementation and tests included in this evidence package. Determine what the supplied material actually establishes about LAN network snapshots, path enumeration and admission, path lifecycle/generation, listener path-plan projection, hotspot-interface recognition, and the limits of the available tests.
+独立评估本证据包所包含的实现与测试。判断现有材料究竟能够证明哪些关于以下内容的事实：
 
-This taskbook and its evidence package are self-contained. Do not search for, identify, cite, or access any external source repository. Do not request repository URLs, branch names, commit identifiers, or broader repository access.
+- LAN 网络快照；
+- Path（通信路径）的枚举、分类与准入；
+- Path 生命周期与 Generation（代次）；
+- Listener（监听器）路径计划的生成与投影；
+- Hotspot（热点）接口识别；
+- 当前测试的证明范围与局限。
 
-### 2. Evidence boundary
+本任务书与证据包构成一个自包含的审计单元。**不得搜索、识别、引用或访问任何外部源代码仓库**；不得索取仓库地址、分支名称、提交标识或更广泛的仓库访问权限。
 
-Use only:
-- files under `01-network-path/source/`;
-- files under `01-network-path/tests/`;
-- `MANIFEST.md`.
+### 2. 证据边界
 
-The TrackingService file is a selected excerpt, not a complete source file. Do not infer absent call sites or behavior from omitted portions. If a conclusion requires code not included here, mark it as an evidence gap and specify the exact additional evidence needed without trying to retrieve it.
+只允许使用以下材料：
 
-### 3. Required review questions
+- `01-network-path/source/` 目录中的文件；
+- `01-network-path/tests/` 目录中的文件；
+- `MANIFEST.md`。
 
-#### A. Network snapshot and path model
-1. Is the network snapshot coherent and sufficiently immutable for downstream reconciliation?
-2. Are Network, interface, IP address, endpoint, path identity, generation, and validation kept conceptually distinct?
-3. Are path candidates enumerated and classified correctly for Wi-Fi, Ethernet, mobile, VPN, hotspot/STA+AP coexistence, and interface churn?
-4. Does path selection handle multiple unrepresented interfaces and ambiguous ownership safely?
-5. Are local-interface candidates prevented from being treated as proven routable paths without a concrete routing guarantee?
+其中的 TrackingService 文件是经过选择的代码摘录，并非完整源文件。不得根据未提供的部分推断缺失的调用点或运行行为。如果某项结论依赖证据包之外的代码，应将其标记为证据缺口，并准确说明需要补充什么证据；不得自行尝试检索或获取这些材料。
 
-#### B. Lifecycle, generation, and stale state
-6. Is reconciliation based on a complete snapshot, and is there a clear single write/commit boundary?
-7. Can delayed callbacks, stale snapshots, interface changes, and generation changes cause obsolete paths to be re-admitted or current paths to be revoked incorrectly?
-8. Are generation semantics applied narrowly enough to avoid discarding valid message-delivery facts merely because a connection or path generation changed?
-9. Are lifecycle transitions idempotent and safe under callback storms or reordered events?
+### 3. 必须审查的问题
 
-#### C. Listener and hotspot behavior
-10. Does listener path planning preserve actual network ownership and distinguish planned binding from proven socket routing?
-11. What does the hotspot-interface registry establish, and what does it not establish about tethering or LocalOnlyHotspot behavior?
-12. Are hotspot/tethering broadcasts treated as best-effort signals, with a defensible recovery strategy for missed events and interface churn?
-13. Does the evidence establish both hotspot-host and hotspot-client discovery, connection, and return-path symmetry? If not, state the missing evidence precisely.
+#### A. Network 快照与 Path 模型
 
-#### D. Tests and proof strength
-14. For every important behavior, classify the evidence as:
-   - source code exists;
-   - relevant call path is visible;
-   - mechanism closure is demonstrated;
-   - unit/integration test demonstrates it;
-   - real-device evidence demonstrates it.
-15. Identify tests that assert implementation details without proving end-to-end behavior.
-16. Identify race, lifecycle, routing, and coexistence cases not covered by the supplied tests.
-17. Do not equate API availability, interface visibility, local-address binding, or successful unit tests with real socket routing or device acceptance.
+1. Network 快照是否具有一致性，并且是否足够不可变，能够安全地供后续 reconcile（协调/收敛）流程使用？
+2. Network、Interface（网络接口）、IP 地址、Endpoint（端点）、Path 身份、Generation（代次）与 Validation（验证状态）是否在概念和职责上保持区分？
+3. 对 Wi-Fi、Ethernet、Mobile、VPN、Hotspot、STA+AP 共存以及接口变化等场景，Path 候选项是否得到正确枚举和分类？
+4. 当存在多个尚未被表示或归属不明确的接口时，Path 选择是否能够安全处理？
+5. 是否避免把“本机接口上存在候选地址”误判为“该地址对应的路径已被证明可路由”？
 
-### 4. Required architecture judgment
+#### B. 生命周期、Generation 与过期状态
 
-For every proposed addition, removal, or consolidation of Path, Lease, Route, Network, Interface, or generation concepts, explain:
-- what the current concept appears to own;
-- the concrete defect or complexity being addressed;
-- the replacement or revised ownership boundary;
-- affected call paths and race boundaries;
-- how the change could be tested;
-- effects on resource lifetime, complexity, and energy use.
+6. reconcile 是否基于完整快照执行？是否存在清晰且唯一的状态写入/提交边界？
+7. 延迟回调、过期快照、接口变化或 Generation 变化，是否可能导致过期 Path 被重新准入，或导致当前有效 Path 被错误撤销？
+8. Generation 语义是否被限制在合理范围内，避免仅因连接或 Path 代次变化，就丢弃仍然有效的消息投递事实？
+9. 生命周期转换在回调风暴、事件乱序和重复事件下，是否具备幂等性与安全性？
 
-Do not recommend a second transport system, a complete relay runtime, or speculative multi-path concurrency as a default solution.
+#### C. Listener 与 Hotspot 行为
 
-### 5. Energy and resource audit
+10. Listener 路径规划是否保留真实 Network 归属，并明确区分“计划绑定到某路径”和“已经证明 Socket 实际经该路径路由”？
+11. Hotspot 接口注册表究竟能够证明什么？它不能证明什么？尤其需要区分 Tethering 与 LocalOnlyHotspot 的语义。
+12. 对 Hotspot/Tethering 广播是否按尽力而为的信号处理？对于广播遗漏和接口变化，是否有合理的恢复策略？
+13. 当前证据是否证明了 Hotspot 宿主端与客户端之间的双向发现、连接和返回路径对称性？如果没有，必须准确指出缺失的证据。
 
-Assess only what the supplied evidence supports. Explicitly examine:
-- event-driven callbacks versus polling or timers;
-- idle CPU activity, wakeups, and network traffic;
-- unnecessary scans or repeated interface enumeration;
-- listener/socket/multicast-lock ownership and lifetime;
-- cleanup and revocation on Wi-Fi, mobile, VPN, hotspot, and path changes.
+#### D. 测试与证明强度
 
-Do not claim near-zero energy without measurements or suitable proxies. Separate measured evidence, code-based inference, and unknowns.
+14. 对每项重要行为，分别标注其证据达到以下哪一级：
+   - **源码存在**：相关实现代码已出现在证据包中；
+   - **调用路径可见**：相关调用关系能够从现有材料中追踪；
+   - **机制闭环得到证明**：关键状态转换、约束和结果构成可验证闭环；
+   - **测试得到证明**：单元测试或集成测试实际覆盖并验证了该行为；
+   - **真机证据得到证明**：真实设备上的证据验证了该行为。
+15. 找出只断言实现细节、却没有证明端到端行为的测试。
+16. 找出尚未覆盖的竞态、生命周期、路由和多网络共存场景。
+17. 不得把 API 可用、接口可见、本地地址绑定成功或单元测试通过，等同于真实 Socket 路由成立或真机验收通过。
 
-### 6. Required output format
+### 4. 必须给出的架构判断
 
-Produce a report with these sections:
+对于任何新增、删除或合并 Path、Lease（监听租约）、Route（路由）、Network、Interface 或 Generation 概念的建议，必须说明：
 
-1. **Executive verdict** — strongest supported conclusion and confidence.
-2. **Evidence inventory** — files reviewed and important omissions.
-3. **Findings** — severity, evidence path/line, observed fact, impact, and confidence.
-4. **Call-path and lifecycle analysis** — only where the supplied excerpts support it.
-5. **Test adequacy** — what each relevant test proves and does not prove.
-6. **Hotspot and routing proof gaps** — especially host/client symmetry and return path.
-7. **Energy/resource assessment** — measured, inferred, and unknown.
-8. **Architecture recommendations** — adopt, conditionally adopt, defer, or reject, with rationale.
-9. **Unresolved questions** — exact additional evidence required.
-10. **Final confidence statement** — distinguish verified facts from hypotheses.
+- 当前概念看起来负责什么；
+- 要解决的具体缺陷或复杂度是什么；
+- 建议采用的替代方案或调整后的职责边界；
+- 受到影响的调用路径和竞态边界；
+- 如何设计测试来验证变更；
+- 对资源生命周期、实现复杂度和能耗的影响。
 
-### 7. Independence and conduct
+不得把新增第二套传输系统、实现完整 Relay Runtime（中继运行时），或默认引入推测性的多路径并发，作为常规解决方案。
 
-- Challenge the architecture; do not merely endorse its existing abstractions.
-- Do not assume a mechanism is correct because a class or test exists.
-- Do not assume a mechanism is absent merely because this bounded package omits it.
-- Do not invent repository history, runtime behavior, device results, or test outcomes.
-- Do not modify code or perform external operations.
-- If evidence is insufficient, stop at a precise finding rather than guessing or proposing speculative patches.
+### 5. 能耗与资源审计
 
-### 8. Reviewer roles (when multiple reviewers are used)
+只评估证据包实际支持的内容。必须明确检查：
 
-- **Primary reviewer:** end-to-end architecture, ownership boundaries, call paths, and proof strength.
-- **Android specialist:** Android Network/Socket semantics, hotspot behavior, API-level constraints, and device-specific limits.
-- **Adversarial reviewer:** challenge assumptions, identify counterexamples, race conditions, and unsupported claims.
+- 事件驱动回调与轮询、定时器之间的使用关系；
+- 空闲 CPU 活动、Wakeup（唤醒）和网络流量；
+- 不必要的扫描或重复接口枚举；
+- Listener、Socket 与 Multicast Lock（组播锁）的所有权和生命周期；
+- Wi-Fi、Mobile、VPN、Hotspot 及 Path 变化时的清理和撤销行为。
 
-Each reviewer must work from the same package and taskbook. Reconcile disagreements by evidence, not authority or model preference.
+没有测量数据或适当的代理指标，不得声称达到 near-zero energy（近零能耗）。必须区分实测证据、基于代码的推断和未知事项。
+
+### 6. 必须提交的审计报告
+
+报告必须包含以下部分：
+
+1. **总体结论**：证据最充分的结论及其置信度。
+2. **证据清单**：实际审阅的文件及重要材料缺失项。
+3. **审计发现**：严重程度、证据文件/行号、观察到的事实、影响和置信度。
+4. **调用路径与生命周期分析**：只分析现有摘录能够支持的部分。
+5. **测试充分性**：逐项说明相关测试证明了什么、没有证明什么。
+6. **Hotspot 与路由证明缺口**：重点检查宿主端/客户端对称性及返回路径。
+7. **能耗与资源评估**：分别列出实测、推断和未知。
+8. **架构建议**：分别给出采纳、有条件采纳、暂缓或拒绝的结论及理由。
+9. **未解决问题**：准确列出需要补充的证据。
+10. **最终置信度声明**：明确区分已验证事实与假设。
+
+### 7. 独立性与审计纪律
+
+- 必须挑战现有架构，而不是单纯认可已有抽象。
+- 不得因为某个类或测试存在，就假设对应机制正确。
+- 不得因为本证据包没有包含某项机制，就断言该机制不存在。
+- 不得虚构仓库历史、运行时行为、设备结果或测试结果。
+- 不得修改代码或执行外部操作。
+- 证据不足时，应将结论停留在明确的证据缺口，不得猜测或提出缺乏依据的补丁。
+- 对每项关键结论，尽可能给出可复核的文件路径和行号；若材料无法支持精确定位，应明确说明。
+
+### 8. 多评审者协作分工（如采用多评审者）
+
+- **主审**：端到端架构、职责边界、调用路径与证明强度。
+- **Android 专项审查者**：Android Network/Socket 语义、Hotspot 行为、API 级别限制与设备差异。
+- **对抗性审查者**：主动挑战假设，寻找反例、竞态条件和缺乏证据支持的结论。
+
+所有评审者必须使用同一份证据包和同一份任务书。出现意见分歧时，必须依据证据进行核对，不得以评审者身份、权威或模型偏好作为裁决依据。
