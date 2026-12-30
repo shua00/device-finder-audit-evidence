@@ -13,12 +13,11 @@ This repository contains bounded evidence packages for independent technical rev
 
 See `MANIFEST.md` for the contents and limits of L3 Batch 01.
 
-
 ## L3-B01 final report
 
 The review-phase closeout and residual acceptance items are documented in [L3-B01-FINAL-CLOSEOUT-20261230.md](L3-B01-FINAL-CLOSEOUT-20261230.md). The report supplements the original bounded evidence package; it does not expand that package into a full application or device-acceptance claim.
 
+## Code-Cost reports
 
-## Code-Cost closeout
-
-The bounded review of LAN Path abstractions, legacy selector/wrapper candidates, IPv4 calculation duplication and per-Path resource cost is recorded in [CODE-COST-01-CLOSEOUT-20261230.md](CODE-COST-01-CLOSEOUT-20261230.md). It is a read-only audit; no code was removed or refactored.
+- [CODE-COST-01-CLOSEOUT-20261230.md](CODE-COST-01-CLOSEOUT-20261230.md): bounded architecture/code-cost review; no code removed or refactored.
+- [CODE-COST-02-CALLER-INVENTORY-20261230.md](CODE-COST-02-CALLER-INVENTORY-20261230.md): caller inventory, test-migration order, compatibility-constructor disposition and IPv4 contract-test design. Read-only; deletion candidates remain proposals.
