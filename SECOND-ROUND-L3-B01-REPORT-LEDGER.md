@@ -160,3 +160,16 @@
 Hotspot Registry 在可见 capture/select 链中没有被传递或读取；但 TrackingService 仅为摘录，不能据此断言全应用无消费者。现有候选测试仅覆盖一个同网段 radio0 排除用例，没有多候选/STA+AP+第三接口/Registry 集成测试。
 
 建议下一步验证多候选组合和 Registry 作为弱观察信号的接入边界；不能把 tether active 当作 Socket bind 或对端可达证明。不得增加周期扫描或第二套传输。
+
+
+## 12. 第三项原始证据复核：Generation Registry 容量与 Service Epoch
+
+已新增阶段性复核：
+- `FIRST-PRINCIPLES-REVIEW-03-GENERATION-CAPACITY.md`
+- https://github.com/shua00/device-finder-audit-evidence/blob/main/FIRST-PRINCIPLES-REVIEW-03-GENERATION-CAPACITY.md
+
+阶段性结论：1024 限制的是一个 Service Epoch 内累计跟踪的不同 Path Identity，不是同时活动路径数。Retire 保留 tombstone、不释放容量；同一 identity 再出现可获更高 generation。达到上限后，新身份被拒绝，但已有身份仍可沿现有路径更新。Lifecycle 对新计划做容量预检查，避免已知容量不足时部分修改 Registry。
+
+当前证据没有 Registry 容量专项测试，也未包含 Lifecycle 初始化点、Service Epoch 生成/销毁和异常捕获调用链。因此不能断言目标设备上容易达到 1024、Service 重建必然清空 Registry，或容量异常会导致 Service 崩溃。需补充边界测试、Epoch 生命周期和异常传播证据；不能简单删除 tombstone 释放容量，以免旧 token 复活。
+
+Registry 是同步 HashMap 生命周期原语，不引入线程、Timer、Socket 或 Probe；此问题是身份累计/恢复语义，不是已证明的持续能耗问题。
