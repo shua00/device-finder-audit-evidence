@@ -12,3 +12,8 @@ This repository contains bounded evidence packages for independent technical rev
 - Do not modify any external project, source repository, branch, CI workflow, deployment, or device.
 
 See `MANIFEST.md` for the contents and limits of L3 Batch 01.
+
+
+## L3-B01 final report
+
+The review-phase closeout and residual acceptance items are documented in [L3-B01-FINAL-CLOSEOUT-20261230.md](L3-B01-FINAL-CLOSEOUT-20261230.md). The report supplements the original bounded evidence package; it does not expand that package into a full application or device-acceptance claim.
