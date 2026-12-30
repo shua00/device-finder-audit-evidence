@@ -1,5 +1,4 @@
 SOURCE: app/src/main/java/com/example/devicefinder/TrackingService.java
-UPSTREAM COMMIT: 760615d1740aa4e4aa2b47c68bb42bc2ed28789b
 UPSTREAM BLOB SHA: 655c8fcbc84c81b4a11299eb2266110e0ee63f60
 NOTE: Verbatim excerpts only; this is not the complete source file. Original source line numbers are preserved.
 
