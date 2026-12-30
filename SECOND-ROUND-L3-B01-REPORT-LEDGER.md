@@ -121,3 +121,16 @@
 - Gemini 完整续写区段：`687ed6e648cf4fe15961c3fa523f8f2140f2b6c1`
 
 第 506–762 行已与既有 Claude 归档核验为包含关系；第 217–338 行已与既有 Gemini 归档核验为包含关系，因此没有建立重复副本。所有归档只发生在独立审计仓库 `shua00/device-finder-audit-evidence` 的 `main`；未访问或修改原项目仓库，未触发 CI、部署或设备操作。
+
+
+## 9. 跨模型对照矩阵
+
+已建立报告级对照文件：
+- `SECOND-ROUND-L3-B01-CROSS-MODEL-MATRIX.md`
+- https://github.com/shua00/device-finder-audit-evidence/blob/main/SECOND-ROUND-L3-B01-CROSS-MODEL-MATRIX.md
+
+矩阵逐项对照快照乱序提交、全有或全无采集、多候选消歧、Ethernet、Hotspot 观察与恢复、Generation 1024 上限、同名接口重建、选择器/指纹分裂、AP-only 发送校验、Socket/ACK 闭环、能耗及 Peer 协同边界。区分报告一致、包内事实、影响推断、证据缺口和待裁决，不把模型共识升级为事实。
+
+矩阵特别保留 Claude 对 B 续写中接触 Gemini 材料的污染披露，并将 A-013、B-004、B-XREF-002 降为非独立交叉印证；Gemini 中间续写与完整续写不重复计数。
+
+本矩阵为报告级整理，不是源码逐行最终裁决，也不授权修改项目代码。下一阶段按矩阵第 4 节顺序复核原始证据，优先处理捕获/提交时序、多候选消歧、Generation 上限和多选择器状态一致性。
