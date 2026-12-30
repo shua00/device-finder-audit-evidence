@@ -197,3 +197,20 @@ Registry 是同步 HashMap 生命周期原语，不引入线程、Timer、Socket
 该请求把未决证据分为 E1–E5：Transfer selector 与准入规则、Transfer 资源刷新闭环、独立单路径 selector 调用面、fingerprint send guard 完整调用链、Chat send/receive/ACK 端到端链。另列出最小跨消费者自动化测试矩阵与证据质量要求。
 
 在补证到齐前，暂不宣称 Chat/Transfer 已发生实际路径冲突，也不宣称共享 Lifecycle 已贯穿全部数据面；不提出第三套 selector、轮询或第二套传输系统。生产代码、CI、部署和设备均未触碰。
+
+
+## 15. L3-B01 final closeout — 2026-12-30
+
+Final report: `L3-B01-FINAL-CLOSEOUT-20261230.md`
+https://github.com/shua00/device-finder-audit-evidence/blob/main/L3-B01-FINAL-CLOSEOUT-20261230.md
+
+**Disposition: REVIEW PHASE CLOSED WITH LIMITATIONS.** The bounded review now records E1–E5, the nine-scenario evidence matrix, resource/energy observations, confirmed findings, plausible risks, unknowns and follow-up acceptance criteria.
+
+- Shared PathSet/Lifecycle use across principal Chat Listener and Transfer resource refresh paths is confirmed.
+- The old single-path Transfer selector chain and `LanTransferPathSet` wrapper have no observed active production consumer within the reviewed app Java/Kotlin source scope. This is not a repository-wide proof of absence; retain as cleanup candidates only.
+- Fingerprint Guard remains a separate compatibility/eligibility observation surface. A stale-state race is plausible but not demonstrated; deterministic interleaving tests remain open.
+- A confirmed Receipt authority mismatch remains OPEN: an ACK admitted for message-level persistence may also clear Peer-level probe/backoff/reservation state after its originating Listener has retired. No Lease/RouteBinding resurrection or wrong-route delivery is established.
+- Discovery has a 15-second Beacon schedule and 1-second receive timeout while active. No CPU/wakeup/battery measurement; near-zero idle energy is not demonstrated.
+- OEM STA/AP, VPN, roaming, AP-only and physical multi-interface acceptance remains open.
+
+No code/test/workflow/CI/branch/deployment/device operation occurred as part of this closeout. Review-phase closure does not close R1–R4 engineering/acceptance actions.
