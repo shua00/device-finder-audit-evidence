@@ -78,7 +78,7 @@
 
 ## 6. 升级后整体三模型审计：启动门槛与执行步骤
 
-### Gate 0 — 审计基线冻结（尚未完成）
+### Gate 0 — 审计基线冻结（已识别基线，验收阻塞，尚未通过）
 
 必须记录并复核：
 - Integration 分支精确名称；
@@ -88,7 +88,7 @@
 - 本轮审计允许覆盖的源代码、测试、构建配置和文档范围；
 - 明确排除的范围及其原因。
 
-历史记录中的 Integration HEAD `760615d1740aa4e4aa2b47c68bb42bc2ed28789b` 仅是 CODE-COST-02 当时的基线，**不得直接沿用为新审计基线**。必须在新轮次启动时重新读取当前 Integration HEAD/Tree。
+本轮已于 2026-12-30 重新读取 Integration 分支：当前远端 HEAD 为 `760615d1740aa4e4aa2b47c68bb42bc2ed28789b`，Tree 为 `8adb341a7e8c5ef86ff037e01cf13409f797a1a9`。它恰好与 CODE-COST-02 基线相同，但这是本次重新读取的结果，不是沿用旧值。该提交时间为 2026-12-29 14:12:29Z，提交说明为 `CI: validate installed Cuttlefish launcher without assuming internal binary name`。GitHub 远端分支接口不能证明用户本地工作区干净或不存在未提交文件，因此工作区状态仍待本地确认。
 
 ### Gate 1 — 统一证据包制作（待开始）
 
@@ -168,3 +168,47 @@
 **唯一下一步：执行 Gate 0，只读核对当前 Integration 基线和工作区状态，并据此确定升级后整体审计的准确范围。**
 
 Gate 0 通过后再制作统一证据包。当前不启动 CODE-COST-03，不做任何代码修改。
+
+
+## 9. Gate 0 本次只读核对记录（2026-12-30）
+
+### 9.1 Integration 基线
+
+- Repository: `shua00/rebackmyphone3`
+- Branch: `integration/device-finder-mainline`
+- HEAD: `760615d1740aa4e4aa2b47c68bb42bc2ed28789b`
+- Tree: `8adb341a7e8c5ef86ff037e01cf13409f797a1a9`
+- Commit time: `2026-12-29T14:12:29Z`
+- Commit message: `CI: validate installed Cuttlefish launcher without assuming internal binary name`
+- Remote tree: 544 entries; recursive Git tree response was not truncated.
+- GitHub branch metadata reports no branch protection / required status checks. This is repository configuration metadata, not a source correctness judgment.
+- Remote GitHub API does not expose the user's local uncommitted worktree state. That part of Gate 0 remains unverified.
+
+### 9.2 CI evidence on this exact HEAD
+
+Only one Actions run was returned for this exact `head_sha`:
+
+- Workflow: E2 Cuttlefish Ethernet Capability Preflight
+- Run: [52538543762](https://github.com/shua00/rebackmyphone3/actions/runs/52538543762)
+- Run number: 18
+- Status: `completed`
+- Conclusion: `failure`
+- Job: `Create current Cuttlefish phone with Ethernet and verify Wi-Fi coexistence`
+- Failed step: `Extract matching host and product artifacts`
+- Subsequent Cuttlefish creation step: skipped.
+- Diagnostics/evidence upload steps: completed successfully.
+
+No successful Android build or complete integration CI run for this exact HEAD was returned by the queried Actions runs endpoint. This is a query-bounded statement; it is not proof that no other external validation exists.
+
+### 9.3 Gate 0 decision
+
+`BASELINE_IDENTIFIED_VALIDATION_BLOCKED`
+
+The source baseline is now identified, but it is **not yet accepted as a validated upgraded audit baseline** because:
+1. the only Actions run returned for this exact HEAD is failed;
+2. no successful build/full validation evidence on this exact HEAD was returned;
+3. local worktree cleanliness cannot be established through the remote branch API.
+
+Before Gate 0 can pass, determine whether this E2 preflight failure is an expected environment/tooling limitation or a required blocker for the intended audit scope; obtain a successful relevant build/CI baseline or explicitly document the accepted validation boundary; and confirm the local Integration worktree state. Do not silently treat the failed E2 run as success.
+
+No CI was triggered or rerun during this read-only check. No source code, tests, workflow, Production branch, device, or deployment was changed or operated.
