@@ -186,3 +186,14 @@ Registry 是同步 HashMap 生命周期原语，不引入线程、Timer、Socket
 但旧 Wi-Fi selector、Transfer 单路径 selector 和独立 fingerprint send guard 仍存在。传统 selector 与 snapshot preferred 的规则大体同构，但不是同一份系统快照；Chat 在 Wi-Fi selection ambiguous 时可以保留仍在当前 Path Set 的旧 primary，而传统 selector 拒绝歧义。Transfer 单路径 selector 的准入规则、refresh 实现和完整调用点未包含在证据包中，因此不能定性为已发生跨模块冲突。
 
 需补充 LanTransferPathSelector、refreshLanTransferResources、currentLanNetworkPath 全调用点、fingerprint guard 调用点，以及 Chat send/receive/ACK 调用链和跨消费者一致性测试。避免再引入第三套路径权威；不以轮询解决。
+
+
+## 14. 第四项复核的最小补证请求
+
+已新增：
+- `EVIDENCE-REQUEST-04-PATH-AUTHORITY-CLOSURE.md`
+- https://github.com/shua00/device-finder-audit-evidence/blob/main/EVIDENCE-REQUEST-04-PATH-AUTHORITY-CLOSURE.md
+
+该请求把未决证据分为 E1–E5：Transfer selector 与准入规则、Transfer 资源刷新闭环、独立单路径 selector 调用面、fingerprint send guard 完整调用链、Chat send/receive/ACK 端到端链。另列出最小跨消费者自动化测试矩阵与证据质量要求。
+
+在补证到齐前，暂不宣称 Chat/Transfer 已发生实际路径冲突，也不宣称共享 Lifecycle 已贯穿全部数据面；不提出第三套 selector、轮询或第二套传输系统。生产代码、CI、部署和设备均未触碰。
