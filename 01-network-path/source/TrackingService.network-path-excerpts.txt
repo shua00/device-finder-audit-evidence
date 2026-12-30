@@ -1,0 +1,924 @@
+SOURCE: app/src/main/java/com/example/devicefinder/TrackingService.java
+UPSTREAM COMMIT: 760615d1740aa4e4aa2b47c68bb42bc2ed28789b
+UPSTREAM BLOB SHA: 655c8fcbc84c81b4a11299eb2266110e0ee63f60
+NOTE: Verbatim excerpts only; this is not the complete source file. Original source line numbers are preserved.
+
+===== ORIGINAL LINES 1170-1205 =====
+1170:                 // are posted only after the worker has created the sensor references.
+1171:                 handler.post(() -> {
+1172:                     if (!serviceDestroyed) toggleMotionSensor(true);
+1173:                 });
+1174: 
+1175:                 // Location registration and ConnectivityManager IPC run off the UI thread.
+1176:                 // Location callbacks are explicitly delivered on the main Looper.
+1177:                 recordStartupStage("LOCATION_AND_NETWORK_OBSERVERS");
+1178:                 requestSingleLocationAndReport();
+1179:                 if (serviceDestroyed || Thread.currentThread().isInterrupted()) return;
+1180:                 registerNetworkCallback();
+1181:                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP
+1182:                         && (!networkCallbacksRegistered || networkCallback == null
+1183:                             || wifiLanNetworkCallback == null)) {
+1184:                     throw new IllegalStateException("Required network observers were not registered");
+1185:                 }
+1186:                 if (serviceDestroyed || Thread.currentThread().isInterrupted()) return;
+1187:                 registerLanHotspotStateReceiver();
+1188:                 if (serviceDestroyed || Thread.currentThread().isInterrupted()) return;
+1189:                 // Seed the initial plan once; the Wi-Fi fingerprint is initialized by
+1190:                 // registerNetworkCallback, so waiting for a later fingerprint change would
+1191:                 // otherwise leave the plan empty for the entire first stable network epoch.
+1192:                 ConnectivityManager lanCm = (ConnectivityManager)
+1193:                         getSystemService(Context.CONNECTIVITY_SERVICE);
+1194:                 if (lanCm != null) {
+1195:                     try {
+1196:                         LanPathReconcileSnapshot initial = captureLanPathReconcileSnapshot(lanCm);
+1197:                         if (reconcileLanPathSnapshot(initial, "service startup"))
+1198:                             wifiLanFingerprint = initial.wifiFingerprint();
+1199:                     } catch (Exception unavailable) {
+1200:                         FileLogger.logD("NETWORK", "Initial LAN Path snapshot deferred: "
+1201:                                 + unavailable.getClass().getSimpleName());
+1202:                     }
+1203:                 }
+1204:                 if (serviceDestroyed || Thread.currentThread().isInterrupted()) return;
+1205:                 triggerRescueListener();
+
+===== ORIGINAL LINES 1765-1800 =====
+1765:     // TS 2026-12-28: cross-callback Path Set reconciliation uses bounded event-driven retry.
+1766:     // Cross-callback Path Set reconciliation: default-route and Wi-Fi callbacks
+1767:     // share one bounded event-driven transaction. Retries exist only after executor
+1768:     // rejection; no periodic polling or additional worker thread is created.
+1769:     static final long LAN_PATH_RECONCILE_DEBOUNCE_MS = 100L;
+1770:     static final int LAN_PATH_RECONCILE_MAX_REJECT_RETRIES = 2;
+1771:     static final long LAN_PATH_RECONCILE_REJECT_RETRY_DELAY_MS = 250L;
+1772:     private final Object lanPathReconcileCoordinatorLock = new Object();
+1773:     private final java.util.Set<String> pendingLanPathReconcileReasons =
+1774:             java.util.Collections.newSetFromMap(
+1775:                     new java.util.concurrent.ConcurrentHashMap<String, Boolean>());
+1776:     private boolean lanPathReconcileScheduled;
+1777:     private boolean lanPathReconcileRunning;
+1778:     private boolean lanPathReconcileRerunRequested;
+1779:     private boolean pendingDefaultNetworkReconcile;
+1780:     private boolean pendingWifiLanReconcile;
+1781:     private int lanPathReconcileRejectRetryCount;
+1782:     private boolean lanPathReconcileRetryExhausted;
+1783:     private java.util.concurrent.ScheduledFuture<?> lanPathReconcileFuture;
+1784: 
+1785:     void requestLanPathReconcile(String reason) {
+1786:         requestLanPathReconcile(reason, false);
+1787:     }
+1788: 
+1789:     void requestDefaultNetworkPathReconcile(String reason) {
+1790:         requestLanPathReconcile(reason, true);
+1791:     }
+1792: 
+1793:     private void requestLanPathReconcile(String reason, boolean defaultNetworkEvent) {
+1794:         if (serviceDestroyed || reason == null || reason.isEmpty()) return;
+1795:         synchronized (lanPathReconcileCoordinatorLock) {
+1796:             if (serviceDestroyed) return;
+1797:             if (lanPathReconcileRetryExhausted) {
+1798:                 // Only a new platform event restarts the finite retry budget after exhaustion.
+1799:                 lanPathReconcileRetryExhausted = false;
+1800:                 lanPathReconcileRejectRetryCount = 0;
+
+===== ORIGINAL LINES 2880-3055 =====
+2880:         return saved;
+2881:     }
+2882: 
+2883:     private void saveNewServerUrl(String newUrl) {
+2884:         if (!isValidUrl(newUrl)) { FileLogger.log(this, "CONFIG", "⚠️ 拒绝保存非法 server_url: [" + newUrl + "]"); return; }
+2885:         SharedPreferences sp = getSharedPreferences("device_finder_prefs", MODE_PRIVATE);
+2886:         sp.edit().putString("saved_server_url", newUrl).commit();
+2887:         FileLogger.log(this, "CONFIG", "📝 server_url 已更新: " + newUrl);
+2888:     }
+2889: 
+2890:     private String getRemoteConfigUrl() {
+2891:         SharedPreferences sp = getSharedPreferences("device_finder_prefs", MODE_PRIVATE);
+2892:         String saved = sp.getString("saved_config_url", DEFAULT_REMOTE_CONFIG_URL);
+2893:         if (!isValidUrl(saved)) {
+2894:             FileLogger.log(this, "CONFIG", "⚠️ saved_config_url 非法: [" + saved + "]，回退默认值");
+2895:             return DEFAULT_REMOTE_CONFIG_URL;
+2896:         }
+2897:         return saved;
+2898:     }
+2899: 
+2900:     private void saveRemoteConfigUrl(String url) {
+2901:         if (!isValidUrl(url)) { FileLogger.log(this, "CONFIG", "⚠️ 拒绝保存非法 config_url: [" + url + "]"); return; }
+2902:         SharedPreferences sp = getSharedPreferences("device_finder_prefs", MODE_PRIVATE);
+2903:         sp.edit().putString("saved_config_url", url).commit();
+2904:         FileLogger.log(this, "CONFIG", "📝 config_url 已更新: " + url);
+2905:     }
+2906: 
+2907:     private void handleUpdateConfigUrl(String newConfigUrl) {
+2908:         if (newConfigUrl != null && !newConfigUrl.isEmpty()) { saveRemoteConfigUrl(newConfigUrl); lastConfigFetchTime = 0; fetchRemoteConfig(); }
+2909:     }
+2910: 
+2911:     private void handleIconVisibility(boolean hideIcon) {
+2912:         boolean ok = LauncherIconUtils.setLauncherIconVisible(this, !hideIcon);
+2913:         if (ok) FileLogger.log(this, "SERVICE", "🔧 图标状态: " + (hideIcon ? "隐藏" : "显示"));
+2914:         else FileLogger.log(this, "SERVICE", "⚠️ 修改图标状态失败 (hideIcon=" + hideIcon + ")");
+2915:     }
+2916: 
+2917:     /**
+2918:      * Socket binding, local fingerprinting and broadcast selection must use the same Wi-Fi
+2919:      * Network. Selecting the active Wi-Fi wins; when cellular is default, only one
+2920:      * non-default Wi-Fi candidate is unambiguous. Never pick an arbitrary interface.
+2921:      */
+2922:     private Network selectWifiLanNetwork(ConnectivityManager cm) throws java.io.IOException {
+2923:         // This is the single authority for the socket, its path fingerprint and its broadcast NIC.
+2924:         if (cm == null) throw new java.io.IOException("ConnectivityManager unavailable");
+2925:         List<Network> wifiNetworks = new ArrayList<>();
+2926:         boolean incompleteNetworkSnapshot = false;
+2927:         try {
+2928:             for (Network network : cm.getAllNetworks()) {
+2929:                 NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+2930:                 if (caps == null) {
+2931:                     incompleteNetworkSnapshot = true;
+2932:                     continue;
+2933:                 }
+2934:                 if (LanNetworkPath.isWifiLanNetwork(caps)) {
+2935:                     wifiNetworks.add(network);
+2936:                 }
+2937:             }
+2938:             if (wifiNetworks.isEmpty()) {
+2939:                 if (incompleteNetworkSnapshot) {
+2940:                     throw new java.io.IOException("No complete Wi-Fi candidate; defer UDP socket binding");
+2941:                 }
+2942:                 return null;
+2943:             }
+2944:             Network active = cm.getActiveNetwork();
+2945:             if (active != null && wifiNetworks.contains(active)) return active;
+2946:             if (wifiNetworks.size() == 1) return wifiNetworks.get(0);
+2947:             throw new java.io.IOException("Multiple non-default Wi-Fi networks; defer ambiguous UDP socket binding");
+2948:         } catch (java.io.IOException e) {
+2949:             throw e;
+2950:         } catch (Exception e) {
+2951:             throw new java.io.IOException("Unable to inspect Wi-Fi network candidates", e);
+2952:         }
+2953:     }
+2954: 
+2955:     /** Build one immutable path snapshot shared by listener, discovery and pairing. */
+2956:     private LanNetworkPath currentLanNetworkPath() throws java.io.IOException {
+2957:         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M)
+2958:             throw new java.io.IOException("LAN socket binding requires API 23+");
+2959:         ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+2960:         return selectLanTransferPath(cm);
+2961:     }
+2962: 
+2963:     private static boolean isConfirmedLocalLanPathUnavailable(Exception failure) {
+2964:         if (failure == null || failure.getMessage() == null) return false;
+2965:         String message = failure.getMessage();
+2966:         return message.contains("No unambiguous local LAN interface candidate")
+2967:                 || message.contains("Multiple local LAN interface candidates");
+2968:     }
+2969: 
+2970:     private static java.net.Inet4Address computeLanBroadcastAddress(
+2971:             java.net.Inet4Address address, int prefix) throws java.io.IOException {
+2972:         if (address == null || prefix < 1 || prefix > 32)
+2973:             throw new java.io.IOException("LAN broadcast requires a valid IPv4 prefix");
+2974:         if (prefix > 30) return null;
+2975:         byte[] raw = address.getAddress();
+2976:         int value = ((raw[0] & 255) << 24) | ((raw[1] & 255) << 16)
+2977:                 | ((raw[2] & 255) << 8) | (raw[3] & 255);
+2978:         int mask = (int) (0xffffffffL << (32 - prefix));
+2979:         int broadcast = (value & mask) | (~mask);
+2980:         byte[] bytes = new byte[] { (byte) (broadcast >>> 24), (byte) (broadcast >>> 16),
+2981:                 (byte) (broadcast >>> 8), (byte) broadcast };
+2982:         return (java.net.Inet4Address) java.net.InetAddress.getByAddress(bytes);
+2983:     }
+2984: 
+2985:     /**
+2986:      * Enumerate every independently represented Wi-Fi Network plus one unrepresented local
+2987:      * AP interface. Unlike selectLanTransferPath(), this snapshot does not prefer the default
+2988:      * route: STA and hotspot AP are concurrent local paths, not mutually exclusive choices.
+2989:      */
+2990:     private LanPathReconcileSnapshot captureLanPathReconcileSnapshot(ConnectivityManager cm)
+2991:             throws java.io.IOException {
+2992:         return LanPathReconcileSnapshot.capture(cm, Build.VERSION.SDK_INT);
+2993:     }
+2994: 
+2995:     private LanPathSet currentLanPathSet(ConnectivityManager cm) throws java.io.IOException {
+2996:         return captureLanPathReconcileSnapshot(cm).pathSet();
+2997:     }
+2998: 
+2999:     private LanNetworkPath selectLanTransferPath(ConnectivityManager cm) throws java.io.IOException {
+3000:         Network selected = selectWifiLanNetwork(cm);
+3001:         if (selected != null) {
+3002:             LinkProperties links = cm.getLinkProperties(selected);
+3003:             if (links == null || links.getInterfaceName() == null || links.getLinkAddresses() == null)
+3004:                 throw new java.io.IOException("Selected Wi-Fi Network snapshot is incomplete");
+3005:             for (LinkAddress item : links.getLinkAddresses()) {
+3006:                 java.net.InetAddress address = item.getAddress();
+3007:                 int prefix = item.getPrefixLength();
+3008:                 if (address instanceof java.net.Inet4Address
+3009:                         && LanNetworkPath.isUsableLanIpv4((java.net.Inet4Address) address)
+3010:                         && prefix >= 1 && prefix <= 32) {
+3011:                     java.net.Inet4Address local = (java.net.Inet4Address) address;
+3012:                     return LanTransferPathSelector.select(
+3013:                             LanNetworkPath.fromAndroidNetwork(selected, links.getInterfaceName(),
+3014:                                     local, prefix, computeLanBroadcastAddress(local, prefix)),
+3015:                             java.util.Collections.emptyList());
+3016:                 }
+3017:             }
+3018:             throw new java.io.IOException("Selected Wi-Fi Network has no usable IPv4 address");
+3019:         }
+3020:         // A non-Network AP interface is accepted only when exactly one complete private IPv4
+3021:         // interface exists. Source-address binding is not Network.bindSocket; the OS must route
+3022:         // that exact source/subnet or the connection fails. Ambiguity is always fail-closed.
+3023:         return LanTransferPathSelector.select(null,
+3024:                 enumerateUnrepresentedLanCandidates(cm));
+3025:     }
+3026: 
+3027:     /**
+3028:      * The interface enumerator also sees cellular/VPN addresses that are not Wi-Fi LAN paths.
+3029:      * Exclude any interface explicitly represented by a cellular or VPN Network before
+3030:      * considering an unrepresented AP candidate. If this snapshot cannot be inspected,
+3031:      * fail closed rather than risking a cellular-bound fallback.
+3032:      */
+3033:     private List<LanNetworkPath> enumerateUnrepresentedLanCandidates(ConnectivityManager cm)
+3034:             throws java.io.IOException {
+3035:         if (cm == null) throw new java.io.IOException("ConnectivityManager unavailable");
+3036:         java.util.Set<String> excludedInterfaces = new java.util.HashSet<>();
+3037:         try {
+3038:             for (Network network : cm.getAllNetworks()) {
+3039:                 NetworkCapabilities capabilities = cm.getNetworkCapabilities(network);
+3040:                 if (capabilities == null)
+3041:                     throw new java.io.IOException("Incomplete Network capabilities snapshot");
+3042:                 if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+3043:                         || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+3044:                     LinkProperties links = cm.getLinkProperties(network);
+3045:                     if (links == null || links.getInterfaceName() == null
+3046:                             || links.getInterfaceName().isEmpty())
+3047:                         throw new java.io.IOException("Incomplete cellular/VPN interface snapshot");
+3048:                     excludedInterfaces.add(links.getInterfaceName());
+3049:                 }
+3050:             }
+3051:             List<LanNetworkPath> result = new ArrayList<>();
+3052:             for (LanNetworkPath candidate : LanNetworkPath.enumerateLocalInterfaceCandidates()) {
+3053:                 if (!excludedInterfaces.contains(candidate.interfaceName)) result.add(candidate);
+3054:             }
+3055:             return result;
+
+===== ORIGINAL LINES 3150-3180 =====
+3150:             if (active == null || !active.isConnected()
+3151:                     || active.getType() != ConnectivityManager.TYPE_WIFI) return false;
+3152:             String broadcast = getWifiBroadcastAddress();
+3153:             return broadcast != null && !broadcast.isEmpty()
+3154:                     && !"255.255.255.255".equals(broadcast);
+3155:         }
+3156:         ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+3157:         String current = buildWifiLanFingerprint(cm);
+3158:         if ("NO_WIFI".equals(current) || "ERROR".equals(current) || "UNAVAILABLE".equals(current)) {
+3159:             return false;
+3160:         }
+3161:         String known = wifiLanFingerprint;
+3162:         if (known == null) {
+3163:             wifiLanFingerprint = current;
+3164:             return true;
+3165:         }
+3166:         if (!known.equals(current)) {
+3167:             requestLanPathReconcile("send-path-validation");
+3168:             return false;
+3169:         }
+3170:         return true;
+3171:     }
+3172: 
+3173:     private boolean isCurrentLanChatSocket(DatagramSocket socket, long generation) {
+3174:         return socket != null && !socket.isClosed()
+3175:                 && rescueSocketRef == socket
+3176:                 && generation == lanSocketGeneration.get();
+3177:     }
+3178: 
+3179:     /** Revoke only this listener's exact lease; this does not change Path Generation. */
+3180:     private void revokeLanChatListenerLease(LanChatListenerInstance instance) {
+
+===== ORIGINAL LINES 3260-3455 =====
+3260:             for (java.util.Map.Entry<LanPathIdentity, LanTransferPairingControlHost> item
+3261:                     : new java.util.ArrayList<>(lanTransferPairingControlHosts.entrySet())) {
+3262:                 LanTransferPairingControlHost host = item.getValue();
+3263:                 if (host != null && retired.contains(host.pathVersion())
+3264:                         && lanTransferPairingControlHosts.remove(item.getKey(), host))
+3265:                     pairingToClose.add(host);
+3266:             }
+3267:             for (java.util.Map.Entry<LanPathIdentity, LanTransferDiscovery> item
+3268:                     : new java.util.ArrayList<>(lanTransferDiscoveries.entrySet())) {
+3269:                 LanTransferDiscovery discovery = item.getValue();
+3270:                 if (discovery != null && retired.contains(discovery.pathVersion())
+3271:                         && lanTransferDiscoveries.remove(item.getKey(), discovery))
+3272:                     discoveryToClose.add(discovery);
+3273:             }
+3274:         }
+3275:         for (LanTransferTcpListener listener : tcpToClose) listener.close();
+3276:         for (LanTransferPairingControlHost host : pairingToClose) host.close();
+3277:         for (LanTransferDiscovery discovery : discoveryToClose) discovery.close();
+3278:     }
+3279: 
+3280:     /** Service Write publication: invalidate every path-owned resource before teardown. */
+3281:     private void revokeAllLanPathResourceOwnersForService() {
+3282:         // Service Write already excludes every in-flight Dispatch. Revoke each concrete
+3283:         // Chat Owner and remove its Runtime/Registry Lease before physical socket teardown.
+3284:         for (LanChatListenerInstance instance : lanChatListenerRuntime.instanceSnapshot()) {
+3285:             if (instance != null) {
+3286:                 instance.requestStop();
+3287:                 revokeLanChatListenerLease(instance);
+3288:             }
+3289:         }
+3290:         for (LanTransferTcpListener listener : lanTransferTcpListeners.values()) {
+3291:             if (listener != null && listener.pathOwner() != null) listener.pathOwner().revoke();
+3292:         }
+3293:         for (LanTransferPairingControlHost host : lanTransferPairingControlHosts.values()) {
+3294:             if (host != null && host.pathOwner() != null) host.pathOwner().revoke();
+3295:         }
+3296:         for (LanTransferDiscovery discovery : lanTransferDiscoveries.values()) {
+3297:             if (discovery != null && discovery.pathOwner() != null) discovery.pathOwner().revoke();
+3298:         }
+3299:     }
+3300: 
+3301:     /**
+3302:      * Wi-Fi can carry local P2P even when cellular remains the default route.
+3303:      * Rebind the UDP listener whenever the actual Wi-Fi LAN path changes.
+3304:      */
+3305:     /**
+3306:      * Explicit listener restarts advance the legacy Service-wide listener restart counter,
+3307:      * not Path Generation. This lets the primary receive loop hand off immediately without
+3308:      * changing the logical path incarnation. Close outside rescueLock:
+3309:      * DatagramSocket.close() must never hold the listener publication monitor.
+3310:      */
+3311:     /**
+3312:      * Retire the exact active primary Listener under its own Path Write Gate before a
+3313:      * restart. The rescueLock is never held while acquiring Path Write; callers serialize
+3314:      * restart/start transitions with lanPathReconcileLock.
+3315:      */
+3316:     private DatagramSocket retireActivePrimaryListenerForRestart(
+3317:             boolean clearBoundWifiNetwork, String nextWifiFingerprint) {
+3318:         while (true) {
+3319:             final LanChatListenerInstance observed;
+3320:             synchronized (rescueLock) {
+3321:                 observed = activeLanChatListenerInstance;
+3322:             }
+3323:             if (observed != null) revokeLanChatListenerResource(observed);
+3324:             synchronized (rescueLock) {
+3325:                 if (activeLanChatListenerInstance != observed) continue;
+3326:                 if (nextWifiFingerprint != null) wifiLanFingerprint = nextWifiFingerprint;
+3327:                 lanSocketGeneration.incrementAndGet();
+3328:                 if (clearBoundWifiNetwork) {
+3329:                     lanChatBoundWifiNetwork = null;
+3330:                     rescueSocketBoundPath = null;
+3331:                 }
+3332:                 return observed != null ? observed.socket() : rescueSocketRef;
+3333:             }
+3334:         }
+3335:     }
+3336: 
+3337:     private void requestRescueListenerRestart(String reason) {
+3338:         synchronized (lanPathReconcileLock) {
+3339:             if (serviceDestroyed) return;
+3340:             final DatagramSocket oldSocket =
+3341:                     retireActivePrimaryListenerForRestart(true, null);
+3342:             final long generation = lanSocketGeneration.get();
+3343:             FileLogger.log(this, "UDP", "主动重启 LAN UDP listener generation="
+3344:                     + generation + " reason=" + reason);
+3345:             // A primary-only restart must not retire independent secondary path generations.
+3346:             reconcileLanChatSecondaryListeners(lanChatListenerPathPlan);
+3347:             if (oldSocket != null && !oldSocket.isClosed()) {
+3348:                 try {
+3349:                     oldSocket.close();
+3350:                 } catch (Exception closeError) {
+3351:                     FileLogger.log(this, "UDP", "主动重启关闭旧 Socket 失败: "
+3352:                             + closeError.getClass().getSimpleName());
+3353:                 }
+3354:             } else {
+3355:                 // Covers startup/bind windows where the listener owns the lifecycle flag
+3356:                 // but has not published its socket yet, as well as an already-stopped listener.
+3357:                 triggerRescueListener();
+3358:             }
+3359:         }
+3360:     }
+3361: 
+3362:     /**
+3363:      * Refresh the chat listener path plan only at an explicit LAN path-change boundary.
+3364:      * Reuses the existing strict path-set rules: represented Wi-Fi Networks plus validated
+3365:      * unrepresented local-interface candidates; ambiguity/incomplete snapshots fail closed.
+3366:      * Only explicit LOCAL_INTERFACE_CANDIDATE secondary paths may start a separate listener.
+3367:      */
+3368:     private LanChatListenerPathPlan projectLanChatListenerPathPlan(
+3369:             LanPathReconcileSnapshot snapshot, LanPathSet paths) {
+3370:         if (paths.size() == 0) return null;
+3371:         if (snapshot.hasAmbiguousWifiSelection()) {
+3372:             LanChatListenerPathPlan previousPlan = lanChatListenerPathPlan;
+3373:             return previousPlan != null
+3374:                     && paths.containsIdentity(previousPlan.primary().identity())
+3375:                     ? LanChatListenerPathPlan.from(paths, previousPlan.primary().identity())
+3376:                     : null;
+3377:         }
+3378:         return LanChatListenerPathPlan.from(paths, snapshot.preferredWifiNetwork());
+3379:     }
+3380: 
+3381:     private boolean reconcileLanPathSnapshot(LanPathReconcileSnapshot snapshot, String reason) {
+3382:         synchronized (lanPathReconcileLock) {
+3383:             if (snapshot == null || serviceDestroyed || lanDispatchGate.isServiceClosed()) return false;
+3384:             final LanPathSet paths = snapshot.pathSet();
+3385:             java.util.LinkedHashSet<LanPathIdentity> affected = new java.util.LinkedHashSet<>();
+3386:             LanPathLifecycle.Snapshot previous = lanPathLifecycle.currentSnapshot();
+3387:             if (previous != null) for (LanNetworkPath oldPath : previous.paths())
+3388:                 affected.add(oldPath.identity());
+3389:             for (LanNetworkPath nextPath : paths.paths()) affected.add(nextPath.identity());
+3390: 
+3391:             final LanPathLifecycle.Reconciliation[] update =
+3392:                     new LanPathLifecycle.Reconciliation[1];
+3393:             final boolean published;
+3394:             try {
+3395:                 published = lanDispatchGate.withPathWrites(affected, () -> {
+3396:                     update[0] = lanPathLifecycle.reconcileCompletePlan(paths.paths());
+3397:                     revokeRetiredLanPathOwnerTokens(update[0].retiredVersions);
+3398:                 });
+3399:             } catch (Exception failure) {
+3400:                 FileLogger.logD("NETWORK", "LAN Path snapshot publication failed reason=" + reason
+3401:                         + " error=" + failure.getClass().getSimpleName());
+3402:                 return false;
+3403:             }
+3404:             if (!published || update[0] == null) return false;
+3405:             lanChatPathPlanReady = true;
+3406: 
+3407:             // Chat projection is best-effort after neutral Path Lifecycle publication.
+3408:             LanChatListenerPathPlan nextPlan = null;
+3409:             try {
+3410:                 nextPlan = projectLanChatListenerPathPlan(snapshot, paths);
+3411:             } catch (Exception invalidProjection) {
+3412:                 FileLogger.logD("CHAT", "LAN Chat projection rejected after shared publication reason="
+3413:                         + reason + " error=" + invalidProjection.getClass().getSimpleName());
+3414:             }
+3415:             lanChatListenerPathPlan = nextPlan;
+3416: 
+3417:             try { cleanupRetiredLanPathResources(update[0].retiredVersions); }
+3418:             catch (Exception failure) {
+3419:                 FileLogger.logD("LAN_TRANSFER", "Retired path cleanup deferred reason=" + reason
+3420:                         + " error=" + failure.getClass().getSimpleName());
+3421:             }
+3422:             try { reconcileLanChatListenerResources(paths, nextPlan, update[0], reason); }
+3423:             catch (Exception failure) {
+3424:                 FileLogger.logD("CHAT", "Chat path resource reconcile failed reason=" + reason
+3425:                         + " error=" + failure.getClass().getSimpleName());
+3426:             }
+3427:             // Transfer consumes the common Path Set/Lifecycle directly, not Chat state.
+3428:             try { refreshLanTransferResources(snapshot, reason); }
+3429:             catch (Exception failure) {
+3430:                 FileLogger.logD("LAN_TRANSFER", "Transfer path resource reconcile failed reason=" + reason
+3431:                         + " error=" + failure.getClass().getSimpleName());
+3432:             }
+3433:             return true;
+3434:         }
+3435:     }
+3436: 
+3437:     private void reconcileLanChatListenerResources(LanPathSet paths,
+3438:             LanChatListenerPathPlan nextPlan, LanPathLifecycle.Reconciliation update,
+3439:             String reason) {
+3440:         recordLanListenerStateForCurrentPlan("path-plan:" + reason);
+3441:         LanChatListenerInstance activePrimary = activeLanChatListenerInstance;
+3442:         boolean activePrimaryPathMissing = activePrimary != null
+3443:                 && activePrimary.pathVersion != null
+3444:                 && !lanPathLifecycle.isCurrent(activePrimary.pathVersion);
+3445:         if (paths.size() == 0) {
+3446:             if (activePrimaryPathMissing || needsLocalPrimaryListenerRebind(null)) {
+3447:                 requestRescueListenerRestart(activePrimaryPathMissing
+3448:                         ? "all-lan-paths-retired: " + reason
+3449:                         : "local-primary-path-unavailable: " + reason);
+3450:             }
+3451:             reconcileLanChatSecondaryListeners(null);
+3452:             FileLogger.logD("CHAT", "LAN chat path plan is complete but empty reason=" + reason
+3453:                     + " retiredPaths=" + update.retiredVersions.size());
+3454:             return;
+3455:         }
+
+===== ORIGINAL LINES 5280-5355 =====
+5280:                         + failure.getClass().getSimpleName());
+5281:             }
+5282:         };
+5283:         boolean draining = false;
+5284:         for (LanTransferTcpListener listener : listenersToDrain)
+5285:             draining |= !listener.isTerminated();
+5286:         if (draining) {
+5287:             Thread closer = new Thread(closeStore, "LanTransfer-Store-Close");
+5288:             closer.setDaemon(true);
+5289:             closer.start();
+5290:         } else closeStore.run();
+5291:     }
+5292: 
+5293:     /**
+5294:      * Observe platform hotspot/tethering state transitions without polling.
+5295:      * The broadcasts are best-effort because OEM builds differ; ConnectivityManager remains
+5296:      * the authoritative source for represented Wi-Fi Networks. A broadcast only triggers a
+5297:      * fresh, bounded path snapshot so an unrepresented AP interface can enter/leave the plan.
+5298:      */
+5299:     private void registerLanHotspotStateReceiver() {
+5300:         if (serviceDestroyed || lanHotspotStateReceiver != null) return;
+5301:         final IntentFilter filter = new IntentFilter();
+5302:         // WIFI_AP_STATE_CHANGED_ACTION is hidden on some SDK surfaces; use the platform
+5303:         // action string and never depend on OEM interface names or undocumented extras.
+5304:         filter.addAction("android.net.wifi.WIFI_AP_STATE_CHANGED");
+5305:         filter.addAction("android.net.conn.TETHER_STATE_CHANGED");
+5306:         BroadcastReceiver receiver = new BroadcastReceiver() {
+5307:             @Override public void onReceive(Context context, Intent intent) {
+5308:                 if (serviceDestroyed || intent == null) return;
+5309:                 lanHotspotInterfaceRegistry.updateFromTetherState(intent);
+5310:                 final String action = intent.getAction();
+5311:                 executeMaintenance("hotspot-path-refresh", () -> {
+5312:                     if (serviceDestroyed) return;
+5313:                     ConnectivityManager cm = (ConnectivityManager)
+5314:                             getSystemService(Context.CONNECTIVITY_SERVICE);
+5315:                     if (cm != null) {
+5316:                         String reason = "hotspot/tethering event: " + action;
+5317:                         try {
+5318:                             LanPathReconcileSnapshot snapshot = captureLanPathReconcileSnapshot(cm);
+5319:                             if (reconcileLanPathSnapshot(snapshot, reason))
+5320:                                 wakeAbsentPrimaryListenerAfterPathEvent(reason);
+5321:                         } catch (Exception unavailable) {
+5322:                             FileLogger.logD("NETWORK", "Hotspot LAN snapshot deferred: "
+5323:                                     + unavailable.getClass().getSimpleName());
+5324:                         }
+5325:                     }
+5326:                 });
+5327:             }
+5328:         };
+5329:         try {
+5330:             Intent sticky;
+5331:             if (Build.VERSION.SDK_INT >= 33) {
+5332:                 sticky = registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+5333:             } else {
+5334:                 sticky = registerReceiver(receiver, filter);
+5335:             }
+5336:             if (sticky != null) lanHotspotInterfaceRegistry.updateFromTetherState(sticky);
+5337:             lanHotspotStateReceiver = receiver;
+5338:             if (serviceDestroyed) {
+5339:                 // Close the narrow startup-vs-onDestroy race: teardown may have observed
+5340:                 // a null field immediately before this registration was published.
+5341:                 try { unregisterReceiver(receiver); } catch (Exception ignored) { }
+5342:                 lanHotspotStateReceiver = null;
+5343:                 return;
+5344:             }
+5345:             FileLogger.logD("CHAT", "Hotspot/tethering event observer registered (best-effort)");
+5346:         } catch (Exception registrationFailure) {
+5347:             // Not all OEMs expose these broadcasts to ordinary applications. Do not
+5348:             // fail service startup or introduce a polling fallback when registration fails.
+5349:             FileLogger.logD("CHAT", "Hotspot event observer unavailable: "
+5350:                     + registrationFailure.getClass().getSimpleName());
+5351:             try { unregisterReceiver(receiver); } catch (Exception ignored) { }
+5352:         }
+5353:     }
+5354: 
+5355:     private void registerNetworkCallback() {
+
+===== ORIGINAL LINES 5350-5410 =====
+5350:                     + registrationFailure.getClass().getSimpleName());
+5351:             try { unregisterReceiver(receiver); } catch (Exception ignored) { }
+5352:         }
+5353:     }
+5354: 
+5355:     private void registerNetworkCallback() {
+5356:         registrationGate.runIfOpen(() -> {
+5357:         ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+5358:         if (cm == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return;
+5359:         // A complete pair is already active. Partial/uncertain state must be cleaned first.
+5360:         if (networkCallbacksRegistered && networkCallback != null && wifiLanNetworkCallback != null) return;
+5361:         // Previous Service instances may have transferred uncertain handles to the process owner.
+5362:         // Retry synchronously before creating any new observer pair; fail closed if cleanup remains uncertain.
+5363:         if (!NetworkCallbackCleanupOwner.retryPendingNow()) {
+5364:             FileLogger.log(this, "NETWORK", "⏸ 进程级遗留 observer 尚未清理，阻止新注册");
+5365:             return;
+5366:         }
+5367:         if (!cleanupNetworkCallbacks(cm)) {
+5368:             FileLogger.log(this, "NETWORK", "⏸ 遗留网络 observer 尚未清理，阻止重复注册");
+5369:             return;
+5370:         }
+5371:         try {
+5372:             lastPeerRouteGeneration = buildNetworkSnapshot().optLong("network_generation", -1L);
+5373:             wifiLanFingerprint = null;
+5374:             networkCallback = new DefaultNetworkCallback(this);
+5375:             // Android 7.0+ 可直接观察默认网络；Android 5/6 使用 INTERNET 请求回调
+5376:             // 兼容旧系统。旧系统回调可能覆盖多个候选网络，刷新逻辑始终重新读取系统当前默认网络。
+5377:             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+5378:                 cm.registerDefaultNetworkCallback(networkCallback);
+5379:             } else {
+5380:                 android.net.NetworkRequest defaultNetworkRequest =
+5381:                         new android.net.NetworkRequest.Builder()
+5382:                                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+5383:                                 .build();
+5384:                 cm.registerNetworkCallback(defaultNetworkRequest, networkCallback);
+5385:             }
+5386:             // Observe all Wi-Fi networks even when the active default network is cellular.
+5387:             wifiLanNetworkCallback = new WifiLanNetworkCallback(this);
+5388:             android.net.NetworkRequest wifiRequest = new android.net.NetworkRequest.Builder()
+5389:                     .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+5390:                     .build();
+5391:             cm.registerNetworkCallback(wifiRequest, wifiLanNetworkCallback);
+5392:             networkCallbacksRegistered = true;
+5393:         } catch (Exception failure) {
+5394:             // Roll back the pair, but keep every handle whose unregister outcome is uncertain.
+5395:             networkCallbacksRegistered = false;
+5396:             cleanupNetworkCallbacks(cm);
+5397:             FileLogger.log(this, "NETWORK", "❌ 网络回调成对注册失败，回滚状态已保留可重试句柄: "
+5398:                     + failure.getClass().getSimpleName());
+5399:         }
+5400:     
+5401:         });
+5402:     }
+5403: 
+5404:     // The debounce timer runs on the main Handler, but network IPC, offline queue
+5405:     // flush and LAN recovery are maintenance work and must not run on the UI thread.
+5406:     private final Runnable networkRefreshRunnable = () -> executeMaintenance("network-refresh", () -> {
+5407:         try {
+5408:             long previousChangedAt = lastNetworkChangedAt;
+5409:             JSONObject snapshot = buildNetworkSnapshot();
+5410:             if (!NetworkSnapshotProvider.isNetworkSnapshotComplete(snapshot)) {
+
+===== ORIGINAL LINES 12670-12700 =====
+12670:         closeLanChatStoreAfterExecutors(storeToClose);
+12671:         if (locationManager != null) {
+12672:             try { locationManager.removeUpdates(this); } catch (Exception e) { FileLogger.log(this, "SERVICE", "⚠️ removeUpdates 失败: " + e.getMessage()); }
+12673:         }
+12674:         try {
+12675:             WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+12676:             if (wm != null) for (android.view.View v : new ArrayList<>(activeBubbles)) {
+12677:                 try { wm.removeView(v); } catch (Exception ignored) {}
+12678:             }
+12679:         } catch (Exception ignored) {}
+12680:         activeBubbles.clear();
+12681: 
+12682:         if (batteryMonitor != null) {
+12683:             try { unregisterReceiver(batteryMonitor); } catch (Exception ignored) {}
+12684:             batteryMonitor = null;
+12685:         }
+12686:         if (lanHotspotStateReceiver != null) {
+12687:             try { unregisterReceiver(lanHotspotStateReceiver); } catch (Exception ignored) { }
+12688:             lanHotspotStateReceiver = null;
+12689:         }
+12690:         // WifiLock is owned by the report worker. Do not release it here while an
+12691:         // accepted report may still be using the network; its finally block releases it.
+12692:         releaseLanMulticastLock();
+12693:         // The active report worker owns WakeLock until its HTTP/report work exits.
+12694:         // Its finally block is the sole release point; Service teardown must not race it.
+12695:         if (sensorManager != null && motionListener != null) sensorManager.cancelTriggerSensor(motionListener, motionSensor);
+12696:         handler.removeCallbacks(networkRefreshRunnable);
+12697:         ConnectivityManager networkCm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+12698:         ConnectivityManager appNetworkCm = (ConnectivityManager) getApplicationContext()
+12699:                 .getSystemService(Context.CONNECTIVITY_SERVICE);
+12700:         ConnectivityManager cleanupManager = networkCm != null ? networkCm : appNetworkCm;
+
+===== ORIGINAL LINES 12700-12958 =====
+12700:         ConnectivityManager cleanupManager = networkCm != null ? networkCm : appNetworkCm;
+12701:         if (cleanupManager != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+12702:             if (!cleanupNetworkCallbacks(cleanupManager)) {
+12703:                 ConnectivityManager ownerManager = appNetworkCm != null ? appNetworkCm : cleanupManager;
+12704:                 // The callbacks are static and hold this Service weakly; process ownership
+12705:                 // can retry uncertain framework unregister outcomes without pinning the Service.
+12706:                 if (networkCallback != null) {
+12707:                     NetworkCallbackCleanupOwner.adopt(ownerManager, networkCallback);
+12708:                     networkCallback = null;
+12709:                 }
+12710:                 if (wifiLanNetworkCallback != null) {
+12711:                     NetworkCallbackCleanupOwner.adopt(ownerManager, wifiLanNetworkCallback);
+12712:                     wifiLanNetworkCallback = null;
+12713:                 }
+12714:                 FileLogger.log(this, "NETWORK", "⚠️ 服务销毁时 observer 注销失败；句柄已转交进程级 owner，采用有限退避重试；进程退出时由系统回收");
+12715:             }
+12716:         } else {
+12717:             networkCallbacksRegistered = false;
+12718:         }
+12719:     }
+12720: 
+12721:     // ★ 补丁3：无痕极速复活（划掉后台后 2 秒内由 AlarmManager + JobScheduler 双路拉活）
+12722:     @Override
+12723:     public void onTaskRemoved(Intent rootIntent) {
+12724:         super.onTaskRemoved(rootIntent);
+12725:         logLifecycle("TASK_REMOVED", "rootAction="
+12726:                 + (rootIntent != null ? rootIntent.getAction() : "<null>"));
+12727:         long now = System.currentTimeMillis();
+12728:         if (now - lastOnTaskRemovedTime < ON_TASK_REMOVED_THROTTLE_MS) {
+12729:             return; // 10分钟内防抖
+12730:         }
+12731:         lastOnTaskRemovedTime = now;
+12732:         FileLogger.log(this, "SERVICE", "⚠️ 任务栈已被划掉，触发无痕防杀自救...");
+12733: 
+12734:         Intent restartServiceIntent = new Intent(getApplicationContext(), TrackingService.class);
+12735:         restartServiceIntent.setPackage(getPackageName());
+12736:         int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE : PendingIntent.FLAG_ONE_SHOT;
+12737:         PendingIntent restartPi;
+12738:         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+12739:             restartPi = PendingIntent.getForegroundService(getApplicationContext(), 1, restartServiceIntent, flags);
+12740:         } else {
+12741:             restartPi = PendingIntent.getService(getApplicationContext(), 1, restartServiceIntent, flags);
+12742:         }
+12743: 
+12744:         // 策略A：无痕精准闹钟
+12745:         AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+12746:         if (am != null) {
+12747:             long triggerAt = System.currentTimeMillis() + taskRemovedRescueDelayMs;
+12748:             try {
+12749:                 am.cancel(restartPi);
+12750:                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+12751:                     am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, restartPi);
+12752:                 } else {
+12753:                     am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, restartPi);
+12754:                 }
+12755:             } catch (Exception e) {
+12756:                 am.set(AlarmManager.RTC_WAKEUP, triggerAt, restartPi);
+12757:             }
+12758:         }
+12759: 
+12760:         // 策略B：JobScheduler 极速兜底（ID: 10087）
+12761:         try {
+12762:             JobScheduler js = (JobScheduler) getSystemService(Context.JOB_SCHEDULER_SERVICE);
+12763:             if (js != null) {
+12764:                 JobInfo.Builder builder = new JobInfo.Builder(10087, new ComponentName(this, KeepAliveJobService.class));
+12765:                 builder.setMinimumLatency(taskRemovedRescueDelayMs);
+12766:                 js.schedule(builder.build());
+12767:             }
+12768:         } catch (Exception ignored) {}
+12769:     }
+12770: 
+12771:     /**
+12772:      * Remove one observer without discarding its only cleanup handle on failure.
+12773:      * IllegalArgumentException means the framework no longer knows this callback;
+12774:      * every other failure is treated as uncertain and the handle is retained.
+12775:      */
+12776:     private boolean unregisterNetworkCallbackSafely(
+12777:             ConnectivityManager cm, ConnectivityManager.NetworkCallback callback, String label) {
+12778:         if (callback == null) return true;
+12779:         try {
+12780:             cm.unregisterNetworkCallback(callback);
+12781:             return true;
+12782:         } catch (IllegalArgumentException alreadyUnregistered) {
+12783:             return true;
+12784:         } catch (Exception failure) {
+12785:             FileLogger.log(this, "NETWORK", "⚠️ " + label + "注销失败，保留句柄等待重试: "
+12786:                     + failure.getClass().getSimpleName());
+12787:             return false;
+12788:         }
+12789:     }
+12790: 
+12791:     /**
+12792:      * Clear only handles whose unregister outcome is known to be clean.
+12793:      * A false result blocks any new pair registration to avoid duplicate observers.
+12794:      */
+12795:     private boolean cleanupNetworkCallbacks(ConnectivityManager cm) {
+12796:         boolean defaultClean = unregisterNetworkCallbackSafely(
+12797:                 cm, networkCallback, "默认网络 observer");
+12798:         if (defaultClean) networkCallback = null;
+12799: 
+12800:         boolean wifiClean = unregisterNetworkCallbackSafely(
+12801:                 cm, wifiLanNetworkCallback, "Wi-Fi observer");
+12802:         if (wifiClean) wifiLanNetworkCallback = null;
+12803: 
+12804:         networkCallbacksRegistered = false;
+12805:         return defaultClean && wifiClean;
+12806:     }
+12807: 
+12808:     /** Static callbacks avoid retaining a destroyed Service through the framework. */
+12809:     private static final class DefaultNetworkCallback extends ConnectivityManager.NetworkCallback {
+12810:         private final WeakReference<TrackingService> serviceRef;
+12811:         DefaultNetworkCallback(TrackingService service) { serviceRef = new WeakReference<>(service); }
+12812:         @Override public void onAvailable(Network network) {
+12813:             super.onAvailable(network);
+12814:             TrackingService s = serviceRef.get();
+12815:             if (s == null || s.serviceDestroyed) return;
+12816:             s.requestDefaultNetworkPathReconcile("default network available/switch");
+12817:             FileLogger.log(s, "NETWORK", "✅ 网络可用/发生切换，刷新默认网络信息");
+12818:             s.handler.removeCallbacks(s.networkRefreshRunnable);
+12819:             s.handler.postDelayed(s.networkRefreshRunnable, 1200L);
+12820:             s.executeMaintenance("network-available-flush", s::flushPendingReports);
+12821:         }
+12822:         @Override public void onLost(Network network) {
+12823:             super.onLost(network);
+12824:             TrackingService s = serviceRef.get();
+12825:             if (s == null || s.serviceDestroyed) return;
+12826:             s.requestDefaultNetworkPathReconcile("default network lost");
+12827:             FileLogger.log(s, "NETWORK", "ℹ️ 网络链路变化，重新检查当前默认网络");
+12828:             s.handler.removeCallbacks(s.networkRefreshRunnable);
+12829:             s.handler.postDelayed(s.networkRefreshRunnable, 1500L);
+12830:         }
+12831:         @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities capabilities) {
+12832:             super.onCapabilitiesChanged(network, capabilities);
+12833:             TrackingService s = serviceRef.get();
+12834:             if (s == null || s.serviceDestroyed) return;
+12835:             s.requestDefaultNetworkPathReconcile("default network capabilities changed");
+12836:             s.handler.removeCallbacks(s.networkRefreshRunnable);
+12837:             s.handler.postDelayed(s.networkRefreshRunnable, 800L);
+12838:         }
+12839:         @Override public void onLinkPropertiesChanged(Network network, LinkProperties linkProperties) {
+12840:             super.onLinkPropertiesChanged(network, linkProperties);
+12841:             TrackingService s = serviceRef.get();
+12842:             if (s == null || s.serviceDestroyed) return;
+12843:             s.requestDefaultNetworkPathReconcile("default network link properties changed");
+12844:             s.handler.removeCallbacks(s.networkRefreshRunnable);
+12845:             s.handler.postDelayed(s.networkRefreshRunnable, 800L);
+12846:         }
+12847:     }
+12848: 
+12849:     private static final class WifiLanNetworkCallback extends ConnectivityManager.NetworkCallback {
+12850:         private final WeakReference<TrackingService> serviceRef;
+12851:         WifiLanNetworkCallback(TrackingService service) { serviceRef = new WeakReference<>(service); }
+12852:         @Override public void onAvailable(Network network) {
+12853:             super.onAvailable(network);
+12854:             TrackingService s = serviceRef.get();
+12855:             if (s != null && !s.serviceDestroyed && s.lanNetworkEventFilter.onAvailable(network)) {
+12856:                 s.requestLanPathReconcile("Wi-Fi available");
+12857:             }
+12858:         }
+12859:         @Override public void onLost(Network network) {
+12860:             super.onLost(network);
+12861:             TrackingService s = serviceRef.get();
+12862:             if (s != null && !s.serviceDestroyed && s.lanNetworkEventFilter.onLost(network)) {
+12863:                 s.requestLanPathReconcile("Wi-Fi lost");
+12864:             }
+12865:         }
+12866:         @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities capabilities) {
+12867:             super.onCapabilitiesChanged(network, capabilities);
+12868:             TrackingService s = serviceRef.get();
+12869:             if (s != null && !s.serviceDestroyed
+12870:                     && s.lanNetworkEventFilter.shouldRefreshForCapabilities(network, capabilities)) {
+12871:                 s.requestLanPathReconcile("Wi-Fi capabilities changed");
+12872:             }
+12873:         }
+12874:         @Override public void onLinkPropertiesChanged(Network network, LinkProperties linkProperties) {
+12875:             super.onLinkPropertiesChanged(network, linkProperties);
+12876:             TrackingService s = serviceRef.get();
+12877:             if (s != null && !s.serviceDestroyed
+12878:                     && s.lanNetworkEventFilter.shouldRefreshForLinkProperties(network, linkProperties)) {
+12879:                 s.requestLanPathReconcile("Wi-Fi link properties changed");
+12880:             }
+12881:         }
+12882:     }
+12883: 
+12884:     /** Process-scoped, bounded retry owner. It uses the main Looper, never a new thread. */
+12885:     static final class NetworkCallbackCleanupOwner {
+12886:         private static final Object LOCK = new Object();
+12887:         private static final ArrayList<PendingCleanup> PENDING = new ArrayList<>();
+12888:         private static final Handler HANDLER = new Handler(Looper.getMainLooper());
+12889:         private static final long[] RETRY_DELAYS_MS = {1000L, 5000L, 30000L, 120000L, 600000L};
+12890:         private static final class PendingCleanup {
+12891:             final ConnectivityManager manager;
+12892:             final ConnectivityManager.NetworkCallback callback;
+12893:             int attempts;
+12894:             Runnable retryTask;
+12895:             PendingCleanup(ConnectivityManager manager, ConnectivityManager.NetworkCallback callback) {
+12896:                 this.manager = manager; this.callback = callback;
+12897:             }
+12898:         }
+12899:         static void adopt(ConnectivityManager manager, ConnectivityManager.NetworkCallback callback) {
+12900:             if (manager == null || callback == null) return;
+12901:             synchronized (LOCK) {
+12902:                 for (PendingCleanup p : PENDING) if (p.callback == callback) return;
+12903:                 PendingCleanup p = new PendingCleanup(manager, callback);
+12904:                 PENDING.add(p);
+12905:                 scheduleLocked(p, RETRY_DELAYS_MS[0]);
+12906:             }
+12907:         }
+12908:         static boolean retryPendingNow() {
+12909:             synchronized (LOCK) {
+12910:                 for (int i = PENDING.size() - 1; i >= 0; i--) {
+12911:                     PendingCleanup p = PENDING.get(i);
+12912:                     if (p.retryTask != null) HANDLER.removeCallbacks(p.retryTask);
+12913:                     p.retryTask = null;
+12914:                     attemptLocked(p);
+12915:                 }
+12916:                 return PENDING.isEmpty();
+12917:             }
+12918:         }
+12919:         private static void scheduleLocked(PendingCleanup p, long delayMs) {
+12920:             if (p.retryTask != null) HANDLER.removeCallbacks(p.retryTask);
+12921:             p.retryTask = () -> {
+12922:                 synchronized (LOCK) {
+12923:                     p.retryTask = null;
+12924:                     if (PENDING.contains(p)) attemptLocked(p);
+12925:                 }
+12926:             };
+12927:             HANDLER.postDelayed(p.retryTask, delayMs);
+12928:         }
+12929:         private static void attemptLocked(PendingCleanup p) {
+12930:             try {
+12931:                 p.manager.unregisterNetworkCallback(p.callback);
+12932:                 PENDING.remove(p);
+12933:             } catch (IllegalArgumentException alreadyUnregistered) {
+12934:                 PENDING.remove(p);
+12935:             } catch (Exception failure) {
+12936:                 p.attempts++;
+12937:                 if (p.attempts < RETRY_DELAYS_MS.length) {
+12938:                     scheduleLocked(p, RETRY_DELAYS_MS[p.attempts]);
+12939:                 }
+12940:                 // After the bounded retry budget, retain the handle until process exit
+12941:                 // or a later Service registration calls retryPendingNow().
+12942:             }
+12943:         }
+12944:         static int pendingCountForTest() { synchronized (LOCK) { return PENDING.size(); } }
+12945:         static void resetForTest() {
+12946:             synchronized (LOCK) {
+12947:                 for (PendingCleanup p : PENDING) if (p.retryTask != null) HANDLER.removeCallbacks(p.retryTask);
+12948:                 PENDING.clear();
+12949:             }
+12950:         }
+12951:     }
+12952: 
+12953:     @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
+12954:     @Override public void onProviderEnabled(String provider) {}
+12955:     @Override public void onProviderDisabled(String provider) {}
+12956:     @Override public IBinder onBind(Intent intent) { return null; }
+12957: }
+12958: 
