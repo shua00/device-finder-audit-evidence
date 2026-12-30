@@ -55,3 +55,12 @@ This batch supports review of network snapshot capture, LAN path enumeration/sel
 ## Evidence-handling note
 
 The package is intentionally self-contained at the review boundary. Any conclusion that requires information not present in these files must be labeled as an unverified assumption or an evidence gap, not filled by searching for an external repository.
+
+
+## Final closeout supplement (2026-12-30)
+
+The bounded review phase has a final report at `L3-B01-FINAL-CLOSEOUT-20261230.md`.
+
+The final report includes the E1–E5 source-review dispositions, nine-scenario evidence matrix, confirmed ACK Receipt authority mismatch, Fingerprint/Snapshot concurrency gap, Discovery periodic resource-cost observation, and explicit device/energy evidence limits.
+
+This is a **review supplement**, not a claim that the original bounded source package contains a complete application call graph. The final report preserves the distinction between observed source facts, test evidence, plausible race models, and unverified device assumptions. No near-zero-energy or physical-device acceptance claim is made.
