@@ -194,9 +194,10 @@ Only one Actions run was returned for this exact `head_sha`:
 - Status: `completed`
 - Conclusion: `failure`
 - Job: `Create current Cuttlefish phone with Ethernet and verify Wi-Fi coexistence`
-- Failed step: `Extract matching host and product artifacts`
+- Failed step: `Extract matching host and product artifacts`. Its script runs `unzip -q`, then checks `/usr/lib/cuttlefish-common/bin/launch_cvd` and `$CF_HOME/product/android-info.txt`.
+- The job log confirms host virtualization/TAP prerequisites passed and the 1.3 GB product ZIP download completed. The extraction/check step then exited 1 without printing which command failed; because the script uses `set -e` and quiet unzip, the exact failing subcommand is **not proven** by the available log excerpt.
 - Subsequent Cuttlefish creation step: skipped.
-- Diagnostics/evidence upload steps: completed successfully.
+- Diagnostics/evidence upload steps: completed successfully; uploaded artifact `e2-cuttlefish-ethernet-preflight-52538543762` is only 631 bytes, so it does not provide substantive guest/device evidence.
 
 No successful Android build or complete integration CI run for this exact HEAD was returned by the queried Actions runs endpoint. This is a query-bounded statement; it is not proof that no other external validation exists.
 
@@ -209,6 +210,13 @@ The source baseline is now identified, but it is **not yet accepted as a validat
 2. no successful build/full validation evidence on this exact HEAD was returned;
 3. local worktree cleanliness cannot be established through the remote branch API.
 
-Before Gate 0 can pass, determine whether this E2 preflight failure is an expected environment/tooling limitation or a required blocker for the intended audit scope; obtain a successful relevant build/CI baseline or explicitly document the accepted validation boundary; and confirm the local Integration worktree state. Do not silently treat the failed E2 run as success.
+Before Gate 0 can pass, determine the exact failed command in the E2 extraction/check step (or classify it as an environment/tooling limitation with evidence), decide whether E2 Ethernet preflight is a required acceptance gate for this audit scope, obtain a successful relevant build/CI baseline or explicitly document the accepted validation boundary, and confirm the local Integration worktree state. Do not silently treat the failed E2 run as success.
 
 No CI was triggered or rerun during this read-only check. No source code, tests, workflow, Production branch, device, or deployment was changed or operated.
+
+
+Additional log review:
+- Job ID: `162550019787`.
+- Host prerequisites, package installation, current Cuttlefish build resolution, and product ZIP download steps completed successfully.
+- The failure occurred in the combined extraction/host-tool/product-metadata step. The current job log does not expose the exact failing command, so no root cause is assigned.
+- No rerun, workflow edit, or artifact mutation was performed.
