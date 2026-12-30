@@ -173,3 +173,16 @@ Hotspot Registry 在可见 capture/select 链中没有被传递或读取；但 T
 当前证据没有 Registry 容量专项测试，也未包含 Lifecycle 初始化点、Service Epoch 生成/销毁和异常捕获调用链。因此不能断言目标设备上容易达到 1024、Service 重建必然清空 Registry，或容量异常会导致 Service 崩溃。需补充边界测试、Epoch 生命周期和异常传播证据；不能简单删除 tombstone 释放容量，以免旧 token 复活。
 
 Registry 是同步 HashMap 生命周期原语，不引入线程、Timer、Socket 或 Probe；此问题是身份累计/恢复语义，不是已证明的持续能耗问题。
+
+
+## 13. 第四项原始证据复核：Network / Chat / Transfer 路径权威一致性
+
+已新增阶段性复核：
+- `FIRST-PRINCIPLES-REVIEW-04-PATH-AUTHORITY-CONSISTENCY.md`
+- https://github.com/shua00/device-finder-audit-evidence/blob/main/FIRST-PRINCIPLES-REVIEW-04-PATH-AUTHORITY-CONSISTENCY.md
+
+阶段性结论：共享 LAN Path Lifecycle 已建立；Chat listener plan 从共享 Path Set 投影；TrackingService 明确将 Transfer refresh 设计为消费 common Path Set/Lifecycle，而非 Chat state。NetworkSnapshotProvider 是 active/default Network 的逻辑 transport/route 观察，不等同于 LAN Path Set。
+
+但旧 Wi-Fi selector、Transfer 单路径 selector 和独立 fingerprint send guard 仍存在。传统 selector 与 snapshot preferred 的规则大体同构，但不是同一份系统快照；Chat 在 Wi-Fi selection ambiguous 时可以保留仍在当前 Path Set 的旧 primary，而传统 selector 拒绝歧义。Transfer 单路径 selector 的准入规则、refresh 实现和完整调用点未包含在证据包中，因此不能定性为已发生跨模块冲突。
+
+需补充 LanTransferPathSelector、refreshLanTransferResources、currentLanNetworkPath 全调用点、fingerprint guard 调用点，以及 Chat send/receive/ACK 调用链和跨消费者一致性测试。避免再引入第三套路径权威；不以轮询解决。
