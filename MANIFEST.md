@@ -64,3 +64,8 @@ The bounded review phase has a final report at `L3-B01-FINAL-CLOSEOUT-20261230.m
 The final report includes the E1–E5 source-review dispositions, nine-scenario evidence matrix, confirmed ACK Receipt authority mismatch, Fingerprint/Snapshot concurrency gap, Discovery periodic resource-cost observation, and explicit device/energy evidence limits.
 
 This is a **review supplement**, not a claim that the original bounded source package contains a complete application call graph. The final report preserves the distinction between observed source facts, test evidence, plausible race models, and unverified device assumptions. No near-zero-energy or physical-device acceptance claim is made.
+
+
+## Code-Cost closeout supplement (2026-12-30)
+
+The bounded LAN Path architecture/code-cost review is recorded in `CODE-COST-01-CLOSEOUT-20261230.md`. It distinguishes retained authority boundaries, deletion candidates, IPv4 semantic consolidation, compatibility adapters, per-Path resource multiplicity, and the absence of energy measurements. It records no code or CI change.
